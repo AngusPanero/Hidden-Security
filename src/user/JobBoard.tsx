@@ -28,6 +28,7 @@ interface Vacancy {
   createdAt: string;
   companyName?: string | null;
   companyLogo?: string | null;
+  hideCompanyName?: boolean; // el back ya manda nombre y logo en null si es true
   status: string;
 }
 
@@ -99,7 +100,11 @@ const salaryText = (s?: SalaryRange) => {
   return { currency: s.currency, amount: min && max ? `${min} – ${max}` : min || max };
 };
 
-// ─── Hook: ¿estamos en mobile? ────────────────────────────────────────────────
+// Nombre que ve el usuario: "Empresa Anónima" si la empresa lo eligió
+const companyLabel = (v: Vacancy) =>
+  v.hideCompanyName ? "Empresa Anónima" : v.companyName || "Empresa confidencial";
+
+// ─── Hook: ¿estamos en mobile?────────────────────────────────────────────────
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.matchMedia(MOBILE_MQ).matches
@@ -590,12 +595,12 @@ export default function JobBoard() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(v); }
                 }}
-                aria-label={`Ver vacante ${v.title}${v.companyName ? ` en ${v.companyName}` : ""}`}
+                aria-label={`Ver vacante ${v.title} en ${companyLabel(v)}`}
               >
                 <div className="jb-card-head">
                   <CompanyLogo name={v.companyName} logo={v.companyLogo} size="sm" />
                   <div className="jb-card-company">
-                    <span className="jb-card-company-name">{v.companyName || "Empresa confidencial"}</span>
+                    <span className="jb-card-company-name">{companyLabel(v)}</span>
                     {v.createdAt && <span className="jb-card-date">{publishedLabel(v.createdAt)}</span>}
                   </div>
                 </div>
@@ -698,7 +703,7 @@ export default function JobBoard() {
                 <div className="jb-detail-company">
                   <CompanyLogo name={selected.companyName} logo={selected.companyLogo} size="lg" />
                   <div className="jb-detail-company-text">
-                    <span className="jb-detail-company-name">{selected.companyName || "Empresa confidencial"}</span>
+                    <span className="jb-detail-company-name">{companyLabel(selected)}</span>
                     {closing && (
                       <span className={`jb-card-closes${closing.soon ? " jb-card-closes--soon" : ""}`}>{closing.text}</span>
                     )}
@@ -778,7 +783,7 @@ export default function JobBoard() {
             <>
               <span className="jb-eyebrow">Consentimiento de datos</span>
               <h2 id="jb-consent-title" className="jb-sheet-title">Confirmar postulación</h2>
-              <span className="jb-sheet-sub">{consentVacancy.title}{consentVacancy.companyName ? ` · ${consentVacancy.companyName}` : ""}</span>
+              <span className="jb-sheet-sub">{consentVacancy.title} · {companyLabel(consentVacancy)}</span>
             </>
           }
           footer={

@@ -42,6 +42,7 @@ interface Vacancy {
   publishedBy: string;
   companyName?: string | null;
   companyLogo?: string | null;
+  hideCompanyName: boolean; // true = se publica como "Empresa Anónima"
   applicants?: string[];
   status: Status;
 }
@@ -94,6 +95,7 @@ const BLANK_FORM: VacancyForm = {
   closesAt: "",
   companyName: null,
   companyLogo: null,
+  hideCompanyName: false,
 };
 
 const STATUS_LABELS: Record<Status, string> = {
@@ -367,6 +369,7 @@ function VacancyModal({ initial, onSave, onClose }: VacancyModalProps) {
           closesAt:        initial.closesAt ? initial.closesAt.split("T")[0] : "",
           companyName:     initial.companyName ?? null,
           companyLogo:     initial.companyLogo ?? null,
+          hideCompanyName: initial.hideCompanyName === true,
         }
       : { ...BLANK_FORM, companyName, companyLogo }
   );
@@ -446,8 +449,21 @@ function VacancyModal({ initial, onSave, onClose }: VacancyModalProps) {
           {companyName
             ? <span className="hs-publisher-name">{companyName}</span>
             : <span className="hs-publisher-empty">Sin nombre de empresa en la cuenta</span>}
+          {form.hideCompanyName && (
+            <span className="hs-hint">Los postulantes verán «Empresa Anónima», sin nombre ni logo.</span>
+          )}
         </div>
       </div>
+
+      <label className="hs-switch">
+        <input
+          type="checkbox"
+          checked={!form.hideCompanyName}
+          onChange={(e) => set("hideCompanyName", !e.target.checked)}
+        />
+        <span className="hs-switch-track" aria-hidden="true"><span /></span>
+        <span className="hs-switch-label">Mostrar el nombre de la empresa en la publicación</span>
+      </label>
 
       {/* ── Bloque 1: el puesto ── */}
       <section className="hs-form-section">
@@ -644,6 +660,9 @@ function VacancyCard({ vacancy, onEdit, onDelete, onToggleStatus }: VacancyCardP
         <div className="hs-card-badges">
           <span className={`hs-status hs-status--${vacancy.status}`}>{STATUS_LABELS[vacancy.status]}</span>
           {isExpired && <span className="hs-status hs-status--expired">VENCIDA</span>}
+          {vacancy.hideCompanyName && (
+            <span className="hs-status" title="Los postulantes ven «Empresa Anónima»">ANÓNIMA</span>
+          )}
         </div>
       </div>
 
@@ -821,7 +840,8 @@ export default function VacancyManager() {
       .get(`${import.meta.env.VITE_API_URL}/api/vacancies`, { withCredentials: true })
       .then(({ data }) => {
         const list = Array.isArray(data.data) ? data.data : [];
-        setVacancies(list.map((v: any) => ({ ...v, skills: normalizeSkills(v.skills) })));
+        // Vacantes viejas no tienen hideCompanyName: se toman como públicas
+        setVacancies(list.map((v: any) => ({ ...v, skills: normalizeSkills(v.skills), hideCompanyName: v.hideCompanyName === true })));
       })
       .catch(() => notify("Error al cargar vacantes", "error"));
   };

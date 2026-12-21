@@ -3,6 +3,7 @@ export interface CourseModule {
   number: string;
   title: string;
   desc: string;
+  meta?: string; // duración / videos del módulo (ej. "2 h · Video: ...")
 }
 
 export interface CourseData {
@@ -20,12 +21,15 @@ export interface CourseData {
   skillsDesc: string;
   // Módulos
   modules: CourseModule[];
-  // Sección 03
-  careerIntro: string;
-  roles: string[];
-  certTitle: string;
-  certDesc: string;
-  pdfName: string;
+  // Sección 03 — opcional: si el curso no la tiene, no se muestra
+  careerIntro?: string;
+  roles?: string[];
+  certTitle?: string;
+  certDesc?: string;
+  // Media — cada curso usa la suya; sin dato, el bloque no se muestra
+  videoUrl?: string;
+  pdfUrl?: string;   // ruta dentro de /public (ej. "/pdf/curso-soc.pdf")
+  pdfName?: string;  // nombre con el que se descarga
 }
 
 // ─── Datos ────────────────────────────────────────────────────────────────────
@@ -100,7 +104,39 @@ export const COURSES_DATA: Record<string, CourseData> = {
     certTitle: "Certificación y Empleabilidad",
     certDesc: "Al finalizar el curso podrás optar por rendir la Certificación SOC Analyst, diseñada para validar tus habilidades mediante escenarios prácticos inspirados en situaciones reales. Quienes obtengan la certificación podrán formar parte de la bolsa de talento de Hidden Security, donde las empresas podrán identificar perfiles validados para sus procesos de selección.",
 
+    videoUrl: "https://res.cloudinary.com/dfpomipab/video/upload/v1792174664/Video_Modern_Soc_Operations_Baja_Cali_lm9kwg.mp4",
+    pdfUrl: "/pdf/curso-soc.pdf",
     pdfName: "Hidden_Security_SOC_Analyst.pdf",
+  },
+
+  // Datos de Ficha_Datos_Curso.xlsx. Sin video, PDF ni sección de carrera
+  // todavía: se agregan cuando estén (videoUrl, pdfUrl, careerIntro, roles...).
+  "cybersecurity-fundamentals": {
+    title: "CYBERSECURITY",
+    subtitle: "Fundamentals.",
+    label: "02 // TRAINING_PROGRAM",
+    intro: "Tu primer paso en ciberseguridad, desde cualquier perfil. Entendé cómo funciona la ciberseguridad hoy: amenazas, identidad, cloud, inteligencia artificial, defensa, riesgo e incidentes.",
+    stats: { time: "23H", modules: "10", mode: "ASINCRÓNICA" },
+    requisitosMinimos: "Sin requisitos previos obligatorios: alcanza con manejo básico de computadora e internet. Recomendable (no obligatorio): haber usado correo corporativo y herramientas de oficina, y estar cómodo con siglas en inglés, que el curso explica la primera vez que aparecen.",
+
+    audience: "Personas que quieren iniciarse en ciberseguridad desde cualquier perfil: técnicos que recién arrancan, gestión y negocio, ventas y preventa, riesgo, compliance, legal, RRHH y personas en transición de carrera. Nivel inicial: no requiere conocimientos previos de ciberseguridad.",
+    objective: "Brindar una base actual para entender cómo funciona la ciberseguridad hoy (amenazas, identidad, cloud y SaaS, inteligencia artificial, defensa, riesgo, normas e incidentes) y para dar el primer paso en el área con criterio, desde cualquier perfil.",
+
+    skillsTitle: "¿Qué habilidades vas a desarrollar?",
+    skillsDesc: "Explicar los conceptos base de la ciberseguridad y aplicarlos a casos concretos; reconocer las amenazas actuales más frecuentes y sus señales de alerta; describir a nivel general cómo funcionan redes, web, endpoints, cloud y SaaS; aplicar buenas prácticas de identidad y acceso; diferenciar categorías de controles y herramientas de defensa; identificar usos y riesgos de la IA en ciberseguridad; interpretar a nivel general marcos, normas y regulaciones relevantes para LATAM; reconocer qué hacer y a quién avisar ante un posible incidente.",
+
+    modules: [
+      { number: "01", title: "Qué es la ciberseguridad hoy", desc: "Qué se protege, de qué y por qué es un tema de negocio que toca a todos los roles: activos, tríada CIA, amenaza, vulnerabilidad, riesgo e impacto.", meta: "2 h · Video: cómo se piensa el riesgo" },
+      { number: "02", title: "El panorama de amenazas actual", desc: "Quién ataca y por qué; phishing e ingeniería social, fraude y BEC, ransomware y extorsión, cadena de suministro y amenazas potenciadas por IA.", meta: "2,5 h · Video: de un correo a un ransomware" },
+      { number: "03", title: "Bases técnicas sin ser técnico", desc: "Redes, internet, DNS, HTTPS, endpoints, aplicaciones, APIs y correo explicados para todos, y dónde deja rastro un ataque.", meta: "2,5 h · Video: qué pasa cuando abrís una página" },
+      { number: "04", title: "Identidad y acceso: el nuevo perímetro", desc: "Autenticación y autorización, contraseñas, MFA y passkeys, cómo se roban identidades hoy, mínimo privilegio e identidades de máquinas.", meta: "2,5 h · Video: cómo funciona MFA y cómo lo evaden" },
+      { number: "05", title: "Cloud, SaaS y trabajo híbrido", desc: "Modelo de responsabilidad compartida, configuraciones inseguras, shadow IT, proliferación de SaaS y seguridad del trabajo remoto.", meta: "2 h · Video: quién hace qué en la nube" },
+      { number: "06", title: "Cómo se defiende una organización", desc: "Defensa en profundidad, Zero Trust, controles y herramientas por categoría, SOC, gestión de vulnerabilidades y factor humano.", meta: "2,5 h · Video: Zero Trust sin humo" },
+      { number: "07", title: "Inteligencia artificial y ciberseguridad", desc: "La IA como herramienta de defensa, como herramienta del atacante y como nueva superficie de riesgo; uso responsable y gobernanza.", meta: "2,5 h · Videos: ataque con IA; prompt injection" },
+      { number: "08", title: "Riesgo, gobierno, normas y privacidad", desc: "Gestión de riesgo, políticas y auditorías, frameworks y estándares vigentes, datos personales en LATAM y regulación de ciberseguridad e IA.", meta: "2 h" },
+      { number: "09", title: "Incidentes: qué pasa cuando algo sale mal", desc: "Evento, alerta e incidente; ciclo de respuesta; qué hace cada área; comunicación, obligaciones, continuidad y lecciones aprendidas.", meta: "2 h · Video: las primeras horas de un incidente" },
+      { number: "10", title: "Carreras y roles en ciberseguridad", desc: "Mapa de roles técnicos y no técnicos, skills por rol, cómo seguir formándose y ética profesional.", meta: "1,5 h" },
+    ],
   },
 
   // ─── EN DESARROLLO ────────────────────────────────────────────────────────

@@ -9,18 +9,23 @@ const Courses: React.FC = () => {
     const { theme } = UseTheme();
     const { courseSlug } = useParams();
 
-    const data = COURSES_DATA[courseSlug as keyof typeof COURSES_DATA];
+    // Solo claves propias del objeto: "/courses-info/constructor" o "__proto__"
+    // devolverían algo del prototipo y la página se rompería.
+    const data = courseSlug && Object.prototype.hasOwnProperty.call(COURSES_DATA, courseSlug)
+        ? COURSES_DATA[courseSlug]
+        : undefined;
 
     useEffect(() => {
         window.scrollTo(0, 0);
-    }, []);
+    }, [courseSlug]);
 
     if (!data) return <Navigate to="/courses-info" />;
 
     const handleDownloadPDF = () => {
+        if (!data.pdfUrl) return;
         const link = document.createElement('a');
-        link.href = "/pdf/curso-soc.pdf";
-        link.download = data.pdfName;
+        link.href = data.pdfUrl;
+        link.download = data.pdfName ?? "Hidden_Security_Programa.pdf";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -44,9 +49,11 @@ const Courses: React.FC = () => {
                             <LiveTypingText text={data.intro} />
                         </div>
 
-                        <div className="h-label-mono" style={{ fontFamily: "Montserrat", fontSize: "20px", paddingLeft: "8px" }}>
-                            <LiveTypingText text={data.desarrolladoPor} />
-                        </div>
+                        {data.desarrolladoPor && (
+                            <div className="h-label-mono" style={{ fontFamily: "Montserrat", fontSize: "20px", paddingLeft: "8px" }}>
+                                <LiveTypingText text={data.desarrolladoPor} />
+                            </div>
+                        )}
                         <div className="h-quick-stats">
                             <div className="h-stat">
                                 <span className="h-stat-num">{data.stats.time}</span>
@@ -63,13 +70,15 @@ const Courses: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="h-hero-video">
-                        <video controls className="h-video-player">
-                            <source src="https://res.cloudinary.com/dfpomipab/video/upload/v1792174664/Video_Modern_Soc_Operations_Baja_Cali_lm9kwg.mp4" type="video/mp4" />
-                            Your browser does not support the video tag.
-                        </video>
-                        <div className="h-video-decorator" />
-                    </div>
+                    {data.videoUrl && (
+                        <div className="h-hero-video">
+                            <video key={data.videoUrl} controls className="h-video-player">
+                                <source src={data.videoUrl} type="video/mp4" />
+                                Your browser does not support the video tag.
+                            </video>
+                            <div className="h-video-decorator" />
+                        </div>
+                    )}
                 </section>
 
                 {/* ── 02 PÚBLICO Y HABILIDADES ── */}
@@ -90,11 +99,13 @@ const Courses: React.FC = () => {
                                 <p className="h-p-text">{data.objective}</p>
                             </div>
 
-                            {/* Objetivo general */}
-                            <div className="h-audience-block">
-                                <h3 className="h-sub Montserrat-900">REQUISITOS MÍNIMOS RECOMENDADOS</h3>
-                                <p className="h-p-text">{data.requisitosMinimos}</p>
-                            </div>
+                            {/* Requisitos */}
+                            {data.requisitosMinimos && (
+                                <div className="h-audience-block">
+                                    <h3 className="h-sub Montserrat-900">REQUISITOS MÍNIMOS RECOMENDADOS</h3>
+                                    <p className="h-p-text">{data.requisitosMinimos}</p>
+                                </div>
+                            )}
 
                             {/* Habilidades */}
                             <h2 className="h-section-title Montserrat-900">{data.skillsTitle}</h2>
@@ -110,44 +121,59 @@ const Courses: React.FC = () => {
                                             <div className="h-module-body">
                                                 <span className="h-module-title">{mod.title}</span>
                                                 <p className="h-module-desc">{mod.desc}</p>
+                                                {mod.meta && (
+                                                    <p className="h-module-desc" style={{ opacity: 0.65, marginTop: "0.35rem" }}>{mod.meta}</p>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
                                 </div>
                             </div>
 
-                            <button onClick={handleDownloadPDF} className="h-pdf-btn">
-                                DESCARGAR_PROGRAMA_PDF [↓]
-                            </button>
+                            {data.pdfUrl && (
+                                <button onClick={handleDownloadPDF} className="h-pdf-btn">
+                                    DESCARGAR_PROGRAMA_PDF [↓]
+                                </button>
+                            )}
                         </div>
                     </div>
                 </section>
 
                 {/* ── 03 SALIDA LABORAL ── */}
+                {!!(data.careerIntro || data.roles?.length || data.certTitle) && (
                 <section className="h-node-career">
+                    {!!(data.careerIntro || data.roles?.length) && (
                     <div className="h-career-card">
                         <div className="h-career-header">
                             <span className="h-label-mono">03 // PROFESSIONAL_OUTLOOK</span>
                             <h2 className="h-section-title Montserrat-900">TU CAMINO PROFESIONAL</h2>
-                            <p className="h-p-text">{data.careerIntro}</p>
-                            <p className="h-sub Montserrat-900" style={{ marginTop: "2rem" }}>POSIBLES CAMINOS PROFESIONALES</p>
+                            {data.careerIntro && <p className="h-p-text">{data.careerIntro}</p>}
+                            {!!data.roles?.length && (
+                                <p className="h-sub Montserrat-900" style={{ marginTop: "2rem" }}>POSIBLES CAMINOS PROFESIONALES</p>
+                            )}
                         </div>
-                        <div className="h-roles-grid">
-                            {data.roles.map((role, idx) => (
-                                <div key={idx} className="h-role-item">{role}</div>
-                            ))}
-                        </div>
+                        {!!data.roles?.length && (
+                            <div className="h-roles-grid">
+                                {data.roles.map((role, idx) => (
+                                    <div key={idx} className="h-role-item">{role}</div>
+                                ))}
+                            </div>
+                        )}
                     </div>
+                    )}
 
+                    {data.certTitle && (
                     <div className="h-bolsa-trabajo">
                         <div className="h-bolsa-text">
                             <h2 className="Montserrat-900">
                                 <span className="h-accent-text">{data.certTitle}</span>
                             </h2>
-                            <p className="h-p-text">{data.certDesc}</p>
+                            {data.certDesc && <p className="h-p-text">{data.certDesc}</p>}
                         </div>
                     </div>
+                    )}
                 </section>
+                )}
 
             </div>
         </main>
