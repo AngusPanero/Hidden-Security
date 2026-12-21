@@ -54,7 +54,7 @@ const USER_PLAN_OPTIONS = [
 
 const ENTERPRISE_PLAN_OPTIONS = [
     { id: "",           label: "Sin plan",   detail: "Solo cuenta Enterprise" },
-    { id: "business",   label: "Business",   detail: "6 meses · 3 vacantes" },
+    { id: "business",   label: "Business",   detail: "6 meses · 5 vacantes" },
     { id: "enterprise", label: "Enterprise", detail: "12 meses · vacantes ilimitadas" },
 ]
 

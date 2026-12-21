@@ -181,7 +181,7 @@ const Pricing = () => {
             price: "900.000",
             period: "6 MESES",
             desc: "Ideal para empresas que buscan incorporar talento especializado en ciberseguridad.",
-            features: ["Acceso a base de datos de perfiles", "Búsqueda por habilidades, herramientas y certificaciones", "Publicación de ofertas laborales", "Contacto directo con candidatos", "Hasta 10 busquedas activas"],
+            features: ["Acceso a base de datos de perfiles", "Búsqueda por habilidades, herramientas y certificaciones", "Publicación de ofertas laborales", "Contacto directo con candidatos", "Hasta 5 busquedas activas"],
             label: "01 // BUSINESS",
             cuotas: 1,
         },
