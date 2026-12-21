@@ -117,6 +117,7 @@ export const COURSES_DATA: Record<string, CourseData> = {
     label: "02 // TRAINING_PROGRAM",
     intro: "Tu primer paso en ciberseguridad, desde cualquier perfil. Entendé cómo funciona la ciberseguridad hoy: amenazas, identidad, cloud, inteligencia artificial, defensa, riesgo e incidentes.",
     stats: { time: "23H", modules: "10", mode: "ASINCRÓNICA" },
+    desarrolladoPor: "Desarrollado por Hidden Security",
     requisitosMinimos: "Sin requisitos previos obligatorios: alcanza con manejo básico de computadora e internet. Recomendable (no obligatorio): haber usado correo corporativo y herramientas de oficina, y estar cómodo con siglas en inglés, que el curso explica la primera vez que aparecen.",
 
     audience: "Personas que quieren iniciarse en ciberseguridad desde cualquier perfil: técnicos que recién arrancan, gestión y negocio, ventas y preventa, riesgo, compliance, legal, RRHH y personas en transición de carrera. Nivel inicial: no requiere conocimientos previos de ciberseguridad.",
@@ -137,6 +138,8 @@ export const COURSES_DATA: Record<string, CourseData> = {
       { number: "09", title: "Incidentes: qué pasa cuando algo sale mal", desc: "Evento, alerta e incidente; ciclo de respuesta; qué hace cada área; comunicación, obligaciones, continuidad y lecciones aprendidas.", meta: "2 h · Video: las primeras horas de un incidente" },
       { number: "10", title: "Carreras y roles en ciberseguridad", desc: "Mapa de roles técnicos y no técnicos, skills por rol, cómo seguir formándose y ética profesional.", meta: "1,5 h" },
     ],
+    pdfUrl: "/pdf/curso-cybersecurity-fundamentals.pdf",
+    pdfName: "Hidden_Security_Cybersecurity_Fundamentals.pdf",  
   },
 
   // ─── EN DESARROLLO ────────────────────────────────────────────────────────
