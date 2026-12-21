@@ -5,6 +5,7 @@ import { UseSession } from "../contexts/SessionContext";
 import { Link } from "react-router-dom";
 import { HS_SKILLS } from "../skills/Skills"; // ajustar esta ruta si difiere de la del CV Builder
 import "./usersDataBase.css";
+import type { EnterpriseContextData } from "./EnterpriseTeam";
 
 // --- Types --------------------------------------------------------------------
 interface PersonalInfo {
@@ -1224,18 +1225,21 @@ function EnterpriseBlockedScreen({ isLight, isEnterprise }: { isLight: boolean; 
 // ==============================================================================
 //  COMPONENTE PRINCIPAL
 // ==============================================================================
-export default function UsersDatabase() {
+// enterprise: contexto que arma EnterpriseDashboard (plan del titular, también
+// para las cuentas asignadas). Si no llega, se usa la sesión como antes.
+export default function UsersDatabase({ enterprise = null }: { enterprise?: EnterpriseContextData | null } = {}) {
   const { theme } = UseTheme();
   const { user }  = UseSession();
   const isLight = theme === "light";
+  const planSrc: any = enterprise?.plan ?? user;
 
   // -- Chequeo de plan Business/Enterprise vigente --------------------------
   // Mismo criterio que Checkout.getActivePlan: el flag isEnterprise puede
   // seguir en true en claims viejas aunque el plan ya haya vencido, por eso
   // se valida tambien contra purchaseExpiry y no solo contra el flag.
-  const purchases        = (user as any)?.purchases      ?? [];
-  const purchaseExpiry   = (user as any)?.purchaseExpiry ?? {};
-  const isEnterprise     = !!(user as any)?.isEnterprise;
+  const purchases        = planSrc?.purchases      ?? [];
+  const purchaseExpiry   = planSrc?.purchaseExpiry ?? {};
+  const isEnterprise     = !!enterprise || !!(user as any)?.isEnterprise;
   // El flag isEnterprise decide que planes puede COMPRAR un usuario (ver
   // paymentsRouter.js), no si tiene acceso HOY a esta funcionalidad. El
   // acceso depende unicamente de tener un plan business/enterprise vigente

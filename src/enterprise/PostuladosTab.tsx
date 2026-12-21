@@ -9,6 +9,7 @@ import {
   fetchVacancyMatches, ScoreBadge, MatchBreakdown, RequestedSkills, SuggestedTalent,
   type MatchCandidate, type MatchesData,
 } from "./VacancyMatches";
+import type { EnterpriseContextData } from "./EnterpriseTeam";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Applicant {
@@ -672,13 +673,16 @@ const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join("") || "?";
 
 // ─── Tab: Postulados ──────────────────────────────────────────────────────────
-export default function PostuladosTab() {
+// enterprise: contexto que arma EnterpriseDashboard (plan del titular, también
+// para las cuentas asignadas). Si no llega, se usa la sesión como antes.
+export default function PostuladosTab({ enterprise = null }: { enterprise?: EnterpriseContextData | null } = {}) {
   const { user }  = UseSession();
   const { theme } = UseTheme();
+  const planSrc: any = enterprise?.plan ?? user;
 
   // ── Plan B2B activo — mismo criterio que VacancyManager ──────
-  const enterprisePlan   = (user as any)?.enterprisePlan       ?? null;
-  const planExpiryStr    = (user as any)?.enterprisePlanExpiry ?? null;
+  const enterprisePlan   = planSrc?.enterprisePlan       ?? null;
+  const planExpiryStr    = planSrc?.enterprisePlanExpiry ?? null;
   const hasActivePlan    = !!enterprisePlan && !!planExpiryStr && new Date(planExpiryStr) > new Date();
   // Tuvo un plan que ya venció (para mostrar "Renovar plan" en vez de "Ver planes")
   const planExpired      = !hasActivePlan && !!enterprisePlan && !!planExpiryStr;

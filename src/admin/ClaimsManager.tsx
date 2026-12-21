@@ -12,6 +12,8 @@ interface ClaimsSnapshot {
     admin:                boolean
     isEnterprise:         boolean
     partner:              boolean
+    enterpriseRole:       "owner" | "member" | null
+    enterpriseOwnerUid:   string | null
     companyName:          string | null
     companyLogo:          string | null
     purchases:            string[]
@@ -26,7 +28,14 @@ interface ClaimsSnapshot {
     otherClaims:          string[]
 }
 
-type Action = "grant_user_plan" | "set_enterprise" | "make_partner" | "clear_purchases" | "clear_all" | "ban_user" | "unban_user"
+type Action = "grant_user_plan" | "set_enterprise" | "make_partner" | "clear_purchases" | "clear_all" | "ban_user" | "unban_user" | "reset_enterprise_pin"
+
+// Equipo de la empresa (solo para cuentas titulares de empresa)
+interface EnterpriseTeamInfo {
+    pinConfigured: boolean
+    pinLocked:     boolean
+    members:       number
+}
 type Tone   = "ok" | "warn" | "error" | "neutral"
 
 interface Props {
@@ -57,7 +66,11 @@ const ACTIONS: { id: Action; label: string; danger?: boolean }[] = [
     { id: "clear_all",       label: "Reset total",     danger: true },
     { id: "ban_user",        label: "Banear",          danger: true },
     { id: "unban_user",      label: "Desbanear" },
+    { id: "reset_enterprise_pin", label: "Clave empresa", danger: true },
 ]
+
+// A una cuenta asignada de empresa la maneja su titular: desde acá solo banear/desbanear
+const MEMBER_ACTIONS: Action[] = ["ban_user", "unban_user"]
 
 const MAX_LOGO_BYTES = 8 * 1024 * 1024
 const BAN_REASON_MAX = 200
@@ -129,6 +142,7 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
     const API = import.meta.env.VITE_API_URL
 
     const [claims,      setClaims]      = useState<ClaimsSnapshot | null>(null)
+    const [teamInfo,    setTeamInfo]    = useState<EnterpriseTeamInfo | null>(null)
     const [loadingData, setLoadingData] = useState(true)
     const [expandedId,  setExpandedId]  = useState<string | null>(null)
     const [action,      setAction]      = useState<Action>("grant_user_plan")
@@ -155,6 +169,7 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
         try {
             const { data } = await axios.get(`${API}/admin/claims/${user.uid}`, { withCredentials: true })
             setClaims(data.claims)
+            setTeamInfo(data.enterpriseTeam ?? null)
             if (data.claims.isEnterprise) {
                 setCompanyName(data.claims.companyName || "")
                 setLogoUrl(data.claims.companyLogo || "")
@@ -309,6 +324,33 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
             })
         }
 
+        if (claims.enterpriseRole === "member") {
+            rows.push({
+                id:     "enterprise-member",
+                title:  "CUENTA ASIGNADA DE EMPRESA",
+                left:   "[EMPLEADO]",
+                tone:   "neutral",
+                status: "ASIGNADA",
+                note:   "La maneja el titular desde su panel. Acá solo se puede banear o desbanear.",
+                details: [{ label: "Titular (uid)", value: claims.enterpriseOwnerUid || "—" }],
+            })
+        }
+
+        if (claims.enterpriseRole === "owner" && teamInfo) {
+            rows.push({
+                id:     "enterprise-team",
+                title:  "EQUIPO DE LA EMPRESA",
+                left:   `[${teamInfo.members + 1}/3]`,
+                tone:   teamInfo.pinLocked ? "warn" : "neutral",
+                status: teamInfo.pinConfigured ? (teamInfo.pinLocked ? "CLAVE BLOQUEADA" : "CON CLAVE") : "SIN CLAVE",
+                note:   `${teamInfo.members} cuenta(s) asignada(s)`,
+                details: [
+                    { label: "Clave de firma", value: teamInfo.pinConfigured ? "Creada" : "No creada" },
+                    { label: "Cuentas asignadas", value: String(teamInfo.members) },
+                ],
+            })
+        }
+
         if (claims.partner) {
             rows.push({
                 id:     "partner",
@@ -334,14 +376,18 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
         }
 
         return rows
-    }, [claims])
+    }, [claims, teamInfo])
 
-    const roleLabel = claims?.admin ? "ADMIN" : claims?.isEnterprise ? "ENTERPRISE" : "USUARIO"
+    const isMember  = claims?.enterpriseRole === "member"
+    const roleLabel = claims?.admin ? "ADMIN" : isMember ? "EMPRESA · ASIGNADA" : claims?.isEnterprise ? "ENTERPRISE" : "USUARIO"
 
-    // Banear solo si no está baneado; desbanear solo si lo está
+    // Banear solo si no está baneado; desbanear solo si lo está.
+    // Cuenta asignada: solo ban/unban. Clave empresa: solo titulares con clave creada.
     const visibleActions = ACTIONS.filter(a =>
+        isMember && !MEMBER_ACTIONS.includes(a.id) ? false :
         a.id === "ban_user"   ? !claims?.banned :
         a.id === "unban_user" ?  !!claims?.banned :
+        a.id === "reset_enterprise_pin" ? claims?.enterpriseRole === "owner" && !!teamInfo?.pinConfigured :
         true
     )
 
@@ -351,11 +397,13 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
         if (!claims) return
         if (action === "ban_user"   &&  claims.banned) setAction("unban_user")
         if (action === "unban_user" && !claims.banned) setAction("ban_user")
+        // Una acción que ya no se muestra no puede quedar seleccionada
+        if (!visibleActions.some(a => a.id === action) && visibleActions[0]) setAction(visibleActions[0].id)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [claims?.banned])
+    }, [claims?.banned, claims?.enterpriseRole, teamInfo?.pinConfigured])
 
     // ── Validación local (solo UX, el backend decide) ─────────────────────────
-    const isDanger = action === "clear_all" || action === "clear_purchases" || action === "ban_user"
+    const isDanger = action === "clear_all" || action === "clear_purchases" || action === "ban_user" || action === "reset_enterprise_pin"
 
     const canSubmit =
         !submitting &&
@@ -402,9 +450,11 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
 
             setClaims(data.claims)
             setExpandedId(null)
+            if (action === "reset_enterprise_pin") setTeamInfo(t => t ? { ...t, pinConfigured: false, pinLocked: false } : t)
             setFeedback(
                 action === "ban_user"   ? { ok: true, title: "USUARIO_BANEADO",    text: "Se cerraron sus sesiones. Conserva compras y roles." } :
                 action === "unban_user" ? { ok: true, title: "USUARIO_DESBANEADO", text: "Ya puede volver a iniciar sesión." } :
+                action === "reset_enterprise_pin" ? { ok: true, title: "CLAVE_DE_EMPRESA_RESETEADA", text: "El titular tiene que crear una clave nueva desde Equipo, confirmando con su contraseña." } :
                                           { ok: true, title: "CLAIMS_ACTUALIZADAS", text: "El cambio ya está aplicado en Firebase." }
             )
             setConfirmDanger(false)
@@ -708,6 +758,28 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
                                 </div>
                             )}
 
+                            {/* ── 8) Resetear clave de firma de la empresa ── */}
+                            {action === "reset_enterprise_pin" && (
+                                <div className="cm-block">
+                                    <span className="cm-detail-title cm-detail-title--danger">Resetear clave de la empresa</span>
+                                    <div className="cm-message cm-message--warn">
+                                        <strong>CLAVE_DE_FIRMA_DEL_TITULAR</strong>
+                                        <span>
+                                            Borra la clave de 4 dígitos que usa el titular para manejar su equipo y su logo.
+                                            Hacelo solo si el titular la olvidó y confirmaste que es él. No toca sus claims ni sus cuentas asignadas.
+                                        </span>
+                                    </div>
+                                    <label className="cm-check">
+                                        <input
+                                            type="checkbox"
+                                            checked={confirmDanger}
+                                            onChange={e => setConfirmDanger(e.target.checked)}
+                                        />
+                                        Confirmo que hablé con el titular de {user.email}
+                                    </label>
+                                </div>
+                            )}
+
                             {/* ── 4 / 5) Destructivas ── */}
                             {(action === "clear_all" || action === "clear_purchases") && (
                                 <div className="cm-block">
@@ -765,6 +837,7 @@ const ClaimsManager = ({ user, onClose, onUpdated }: Props) => {
                                         ? "Aplicando…"
                                         : action === "ban_user"   ? "Firmar y banear"
                                         : action === "unban_user" ? "Firmar y desbanear"
+                                        : action === "reset_enterprise_pin" ? "Firmar y resetear"
                                         : "Firmar y aplicar"}
                                 </button>
                             </div>

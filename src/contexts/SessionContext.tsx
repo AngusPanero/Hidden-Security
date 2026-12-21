@@ -290,38 +290,16 @@ export const SessionProvider = ({ children }: ProviderProps) => {
         }
     }
 
-    const handleBanUser = async (email: string) => {
-        const confirmUnban = confirm("¿Estás seguro de que quieres bannear este usuario?");
-        if(confirmUnban){
-            try {
-                setError(false)
-                setLoading(true)
-                const response = await axios.post(`${import.meta.env.VITE_API_URL}/admin/ban-user`, { email }, { withCredentials: true })
-                if(response.status === 200){ navigate("/admin") }
-            } catch (error: any) {
-                setError(true)
-                console.error("Error al bannear usuario! 🔴", error)
-            } finally{
-                setLoading(false)
-            }
-        }
+    // Las rutas /admin/ban-user y /unban-user se eliminaron del backend: no pedían
+    // la clave de firma. Banear y desbanear se hace desde "Gestionar claims"
+    // (ClaimsManager). Las funciones quedan para que ningún componente que las
+    // importe deje de compilar; solo avisan.
+    const handleBanUser = async (_email: string) => {
+        alert("Para banear usá «Gestionar claims» del usuario: pide tu clave de firma.");
     }
 
-    const handleUnbanUser = async (uid: any) => {
-        const confirmUnban = confirm("¿Estás seguro de que quieres desbannear este usuario?");
-        if(confirmUnban){
-            try {
-                setError(false)
-                setLoading(true)
-                const response = await axios.post(`${import.meta.env.VITE_API_URL}/unban-user`, { uid }, { withCredentials: true })
-                if(response.status === 200){ navigate("/admin") }
-            } catch (error: any) {
-                setError(true)
-                console.error("Error al desbannear usuario! 🔴", error)
-            } finally{
-                setLoading(false)
-            }
-        }
+    const handleUnbanUser = async (_uid: any) => {
+        alert("Para desbanear usá «Gestionar claims» del usuario: pide tu clave de firma.");
     }
 
     // El rol se pregunta al servidor (token verificado), no al SDK cliente

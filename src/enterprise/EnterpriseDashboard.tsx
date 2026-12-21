@@ -8,6 +8,7 @@ import { UseTheme } from "../contexts/ThemeContext";
 import VacancyManager from "./VacancyManager";
 import UsersDatabase from "./usersDataBase";
 import PostuladosTab from "./PostuladosTab";
+import EnterpriseTeam, { fetchEnterpriseContext, type EnterpriseContextData } from "./EnterpriseTeam";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface ApplicantEvent {
@@ -79,6 +80,28 @@ const EnterpriseDashboard = () => {
         setAccess("denied");
       });
   }, []);
+  // ── Contexto de la empresa: rol (titular / cuenta asignada), pestañas, plan ──
+  // Lo decide el servidor en cada pedido; acá solo se usa para armar la pantalla.
+  const [ctx, setCtx]           = useState<EnterpriseContextData | null>(null);
+  const [ctxError, setCtxError] = useState<string | null>(null);
+
+  const loadContext = useCallback(() => {
+    fetchEnterpriseContext()
+      .then((data) => { setCtx(data); setCtxError(null); })
+      .catch((err) => {
+        const code = err?.response?.data?.code;
+        setCtxError(
+          code === "ENTERPRISE_MEMBER_DISABLED" ? "Tu acceso a esta empresa no está activo. Hablá con el titular de la cuenta."
+          : code === "ENTERPRISE_OWNER_INACTIVE" ? "La cuenta de la empresa no está activa en este momento."
+          : "No se pudo cargar la cuenta. Probá recargar la página."
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    if (access === "ok") loadContext();
+  }, [access, loadContext]);
+
   const { getAllTickets }     = UseShopping();
   const { theme }                        = UseTheme();
 
@@ -99,12 +122,13 @@ const EnterpriseDashboard = () => {
   } | null>(null);
 
   useEffect(() => {
-    
-    if (!user) return;
-    const plan      = (user as any).enterprisePlan       ?? null;
-    const expiryStr = (user as any).enterprisePlanExpiry ?? null;
-    const limit     = (user as any).vacancyLimit         ?? null;
-    const used      = (user as any).vacanciesUsed        ?? 0;
+    // El plan es siempre el del titular (también para las cuentas asignadas)
+    const src: any = ctx?.plan ?? user;
+    if (!src) return;
+    const plan      = src.enterprisePlan       ?? null;
+    const expiryStr = src.enterprisePlanExpiry ?? null;
+    const limit     = src.vacancyLimit         ?? null;
+    const used      = src.vacanciesUsed        ?? 0;
 
     if (!plan || !expiryStr) { setPlanInfo(null); return; }
 
@@ -114,7 +138,7 @@ const EnterpriseDashboard = () => {
     const msLeft   = expiry.getTime() - Date.now();
     const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
     setPlanInfo({ plan, expiry, limit, used, daysLeft });
-  }, [user]);
+  }, [user, ctx]);
 
   const audioCtxRef        = useRef<AudioContext | null>(null);
   const toastTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,9 +227,10 @@ const EnterpriseDashboard = () => {
     return () => { sseSalesRef.current?.close(); sseSalesRef.current = null; };
   }, [user, access]); // eslint-disable-line
 
-  // ── SSE postulaciones (solo con acceso confirmado por el servidor) ──
+  // ── SSE postulaciones (solo con acceso confirmado y la pestaña Postulados) ──
+  const canSeeApplicants = !!ctx && (ctx.role === "owner" || ctx.sections.includes("postulados"));
   useEffect(() => {
-    if (access !== "ok") return;
+    if (access !== "ok" || !canSeeApplicants) return;
     const connect = () => {
       if (sseApplicantsRef.current) sseApplicantsRef.current.close();
       const es = new EventSource(
@@ -242,7 +267,7 @@ const EnterpriseDashboard = () => {
     };
     connect();
     return () => { sseApplicantsRef.current?.close(); sseApplicantsRef.current = null; };
-  }, [access, playSound]); // eslint-disable-line
+  }, [access, canSeeApplicants, playSound]); // eslint-disable-line
 
   // Limpiar badge al entrar al tab de postulados y persistir en localStorage
   const handleTabChange = (id: string) => {
@@ -277,7 +302,20 @@ const EnterpriseDashboard = () => {
     </div>
   );
 
-  const TABS = [
+  // ── Contexto de la empresa ────────────────────────────────────────────────
+  if (ctxError) return (
+    <div className={`hs-admin ${theme}`}>
+      <div className="hs-unauthorized">
+        <span className="hs-mono">// ACCESO_NO_DISPONIBLE</span>
+        <h1 className="hs-401">403</h1>
+        <p>{ctxError}</p>
+      </div>
+    </div>
+  );
+
+  if (!ctx) return <Loader />;
+
+  const ALL_TABS = [
     {
       id: "vacancy", label: "VACANTES",
       icon: (<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="16" height="13" rx="2"/><path d="M6 8h8M6 11h5"/><path d="M13 14l2 2 3-3"/></svg>)
@@ -291,7 +329,20 @@ const EnterpriseDashboard = () => {
       id: "users", label: "USUARIOS",
       icon: (<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="6" r="3"/><path d="M2 17c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14 9l1.5 1.5L18 8"/></svg>),
     },
+    {
+      id: "equipo", label: "EQUIPO",
+      icon: (<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="7" r="2.5"/><circle cx="14" cy="7" r="2.5"/><path d="M2 17c0-2.8 2.2-5 5-5s5 2.2 5 5"/><path d="M12.5 12.2c.5-.1 1-.2 1.5-.2 2.8 0 5 2.2 5 5"/></svg>),
+    },
   ];
+
+  // Pestañas que ve esta sesión: el titular ve todo + Equipo; una cuenta
+  // asignada, solo lo que habilitó el titular (el servidor lo valida igual)
+  const TABS = ALL_TABS.filter((tab) =>
+    tab.id === "equipo"
+      ? ctx.role === "owner"
+      : ctx.role === "owner" || ctx.sections.includes(tab.id as "vacancy" | "postulados" | "users")
+  );
+  const currentTab = TABS.some((t) => t.id === activeTab) ? activeTab : (TABS[0]?.id ?? "");
 
   return (
     <div className={`hs-admin ${theme}`}>
@@ -340,6 +391,7 @@ const EnterpriseDashboard = () => {
             <span className="hs-header-user">
               <span className="hs-live-dot" />
               {user?.email}
+              {ctx.role === "member" && ctx.company.name ? ` · ${ctx.company.name}` : ""}
             </span>
             <span className="hs-sse-badge">
               <span className="hs-live-dot" />
@@ -355,12 +407,12 @@ const EnterpriseDashboard = () => {
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              className={`hs-tab-btn ${activeTab === tab.id ? "active" : ""}`}
+              className={`hs-tab-btn ${currentTab === tab.id ? "active" : ""}`}
               onClick={() => handleTabChange(tab.id)}
             >
               <span className="hs-tab-icon">{tab.icon}</span>
               <span className="hs-tab-label">{tab.label}</span>
-              <ApplicantBadge count={tab.badge ?? 0} />
+              <ApplicantBadge count={(tab as { badge?: number }).badge ?? 0} />
             </button>
           ))}
         </div>
@@ -368,9 +420,16 @@ const EnterpriseDashboard = () => {
 
       {/* ── CONTENIDO ── */}
       <main className="hs-content">
-        {activeTab === "vacancy"    && <VacancyManager />}
-        {activeTab === "postulados" && <PostuladosTab />}
-        {activeTab === "users" && <UsersDatabase />}
+        {currentTab === "vacancy"    && <VacancyManager enterprise={ctx} onEnterpriseChange={loadContext} />}
+        {currentTab === "postulados" && <PostuladosTab enterprise={ctx} />}
+        {currentTab === "users"      && <UsersDatabase enterprise={ctx} />}
+        {currentTab === "equipo"     && ctx.role === "owner" && <EnterpriseTeam context={ctx} onContextChange={loadContext} />}
+        {TABS.length === 0 && (
+          <div className="hs-unauthorized">
+            <span className="hs-mono">// SIN_SECCIONES</span>
+            <p>Tu cuenta todavía no tiene secciones habilitadas. Pedile acceso al titular.</p>
+          </div>
+        )}
       </main>
 
     </div>

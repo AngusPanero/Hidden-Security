@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { UseTheme } from "../contexts/ThemeContext";
 import { UseSession } from "../contexts/SessionContext";
 import { HS_SKILLS } from "../skills/Skills"; // ⚠️ ajustá esta ruta si difiere de la del CV Builder
+import type { EnterpriseContextData } from "./EnterpriseTeam";
 import "./vacancyManager.css";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -347,12 +348,14 @@ interface VacancyModalProps {
   initial: Vacancy | null;
   onSave: (form: VacancyForm) => void;
   onClose: () => void;
+  // Empresa del titular (también para las cuentas asignadas). Sin esto, se usa la sesión.
+  company?: { name: string | null; logo: string | null } | null;
 }
 
-function VacancyModal({ initial, onSave, onClose }: VacancyModalProps) {
+function VacancyModal({ initial, onSave, onClose, company }: VacancyModalProps) {
   const { user } = UseSession();
-  const companyName = user?.companyName ?? null;
-  const companyLogo = user?.companyLogo ?? null;
+  const companyName = company ? company.name : (user?.companyName ?? null);
+  const companyLogo = company ? company.logo : (user?.companyLogo ?? null);
 
   const [initialForm] = useState<VacancyForm>(() =>
     initial
@@ -767,10 +770,19 @@ function NoPlanBlock({ planExpired }: { planExpired: boolean }) {
 interface ToastState { msg: string; type: "success" | "error" }
 
 // ─── VacancyManager principal ─────────────────────────────────────────────────
-export default function VacancyManager() {
+// enterprise: contexto que arma EnterpriseDashboard (plan y empresa del titular).
+// Si no llega, se usa la sesión como antes.
+export default function VacancyManager({
+  enterprise = null,
+  onEnterpriseChange,
+}: {
+  enterprise?:         EnterpriseContextData | null;
+  onEnterpriseChange?: () => void;
+} = {}) {
   const { theme } = UseTheme();
   const { user }  = UseSession();
   const isLight   = theme === "light";
+  const planSrc: any = enterprise?.plan ?? user;
 
   const [vacancies,      setVacancies]      = useState<Vacancy[]>([]);
   const [showModal,      setShowModal]      = useState(false);
@@ -788,16 +800,16 @@ export default function VacancyManager() {
   // Tuvo un plan que ya venció (para mostrar "Renovar plan" en vez de "Ver planes")
   const planExpired =
     !hasActivePlan &&
-    !!(user as any)?.enterprisePlan &&
-    !!(user as any)?.enterprisePlanExpiry;
+    !!planSrc?.enterprisePlan &&
+    !!planSrc?.enterprisePlanExpiry;
 
   useEffect(() => {
-    if (!user) return;
+    if (!planSrc) return;
 
-    const plan        = (user as any).enterprisePlan       ?? null;
-    const expiryStr   = (user as any).enterprisePlanExpiry ?? null;
-    const limit       = (user as any).vacancyLimit         ?? null;   // null = ilimitado
-    const used        = (user as any).vacanciesUsed        ?? 0;
+    const plan        = planSrc.enterprisePlan       ?? null;
+    const expiryStr   = planSrc.enterprisePlanExpiry ?? null;
+    const limit       = planSrc.vacancyLimit         ?? null;   // null = ilimitado
+    const used        = planSrc.vacanciesUsed        ?? 0;
 
     if (!plan || !expiryStr) {
       setHasActivePlan(false);
@@ -818,7 +830,7 @@ export default function VacancyManager() {
     setVacancyLimit(limit);
     setVacanciesUsed(used);
     setPlanExpiry(expiry);
-  }, [user]);
+  }, [planSrc]);
 
   // ── Cuántas publicaciones quedan ───────────────────────────────
   const canCreateVacancy = hasActivePlan && (
@@ -875,6 +887,7 @@ export default function VacancyManager() {
       }
       closeModal();
       fetchVacancies();
+      onEnterpriseChange?.(); // el cupo usado lo cuenta el servidor
     } catch {
       notify("Error al guardar la vacante", "error");
     }
@@ -892,6 +905,7 @@ export default function VacancyManager() {
       if (vacancyLimit !== null) {
         setVacanciesUsed(prev => Math.max(0, prev - 1));
       }
+      onEnterpriseChange?.();
     } catch {
       notify("Error al eliminar", "error");
     }
@@ -1029,7 +1043,7 @@ export default function VacancyManager() {
 
       {/* ── Formulario (bottom sheet en mobile, modal en desktop) ── */}
       {showModal && (
-        <VacancyModal initial={editingVacancy} onSave={handleSave} onClose={closeModal} />
+        <VacancyModal initial={editingVacancy} onSave={handleSave} onClose={closeModal} company={enterprise?.company ?? null} />
       )}
 
       {/* ── Toast ── */}
