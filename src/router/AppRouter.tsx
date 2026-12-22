@@ -51,6 +51,7 @@ const AppRouter = () => {
                                 <Route path="/admin" element={<PrivateRoute role="admin"><AdminDashboard /></PrivateRoute>} />
                                 <Route path="/partner" element={<PrivateRoute role="partner"><PartnerDashboard /></PrivateRoute>} />
                                 <Route path="/enterprise" element={<PrivateRoute role="enterprise"><EnterpriseDashboard /></PrivateRoute>} /> 
+                                <Route path="/vacantes/:vacancyId" element={<PrivateRoute role="user" askLogin><UserDashboard /></PrivateRoute>} />
                                 <Route path="/cursos/:partnerSlug/:courseSlug" element={<PrivateRoute role="user"><ExternalCoursePlayer /></PrivateRoute>} />
                                 <Route path="/certifications"           element={<Certifications />} />
                                 <Route path="/certifications/:certSlug" element={<CertificationsRelative />} />

@@ -747,6 +747,8 @@ select.jb-control {
   color:          var(--jb-accent);
 }
 
+.jb-eyebrow--error { color: var(--jb-error); }
+
 /* ── detalle de vacante ── */
 .jb-detail-company {
   display:     flex;
@@ -887,6 +889,50 @@ select.jb-control {
 }
 .jb-filter-stack .jb-field--wide { grid-column: auto; }
 .jb-filter-stack .jb-control { font-size: 16px; } /* sin zoom de iOS */
+
+/* ════════════════════════════════════════════════
+   ENLACE A UNA VACANTE SIN SESIÓN (lo usa PrivateRoute)
+════════════════════════════════════════════════ */
+.jb-gate {
+  max-width:      620px;
+  min-height:     50vh;
+  margin:         0 auto;
+  display:        flex;
+  flex-direction: column;
+  justify-content: center;
+  gap:            16px;
+}
+.jb-gate-title {
+  margin:         0;
+  font-size:      clamp(1.7rem, 5vw, 2.6rem);
+  font-weight:    900;
+  letter-spacing: -0.03em;
+  line-height:    1.08;
+  text-wrap:      balance;
+}
+.jb-gate-text {
+  margin:      0;
+  font-size:   0.95rem;
+  font-weight: 500;
+  line-height: 1.65;
+  color:       var(--jb-mid);
+}
+.jb-gate-actions {
+  display:   flex;
+  flex-wrap: wrap;
+  gap:       10px;
+  margin:    10px 0 6px;
+}
+.jb-gate-actions .jb-btn { flex: 1 1 200px; }
+.jb-gate-note {
+  margin:      0;
+  padding-top: 14px;
+  border-top:  1px solid var(--jb-border);
+  font-size:   0.76rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color:       var(--jb-dim);
+}
 
 /* ════════════════════════════════════════════════
    TOAST

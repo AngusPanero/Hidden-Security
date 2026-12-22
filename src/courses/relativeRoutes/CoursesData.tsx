@@ -138,6 +138,7 @@ export const COURSES_DATA: Record<string, CourseData> = {
       { number: "09", title: "Incidentes: qué pasa cuando algo sale mal", desc: "Evento, alerta e incidente; ciclo de respuesta; qué hace cada área; comunicación, obligaciones, continuidad y lecciones aprendidas.", meta: "2 h · Video: las primeras horas de un incidente" },
       { number: "10", title: "Carreras y roles en ciberseguridad", desc: "Mapa de roles técnicos y no técnicos, skills por rol, cómo seguir formándose y ética profesional.", meta: "1,5 h" },
     ],
+    videoUrl: "https://res.cloudinary.com/dfpomipab/video/upload/v1797949210/1221_iw5s48.mp4",
     pdfUrl: "/pdf/curso-cybersecurity-fundamentals.pdf",
     pdfName: "Hidden_Security_Cybersecurity_Fundamentals.pdf",  
   },

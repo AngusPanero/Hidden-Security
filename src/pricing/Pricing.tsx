@@ -191,7 +191,7 @@ const Pricing = () => {
             price: "1.500.000",
             period: "12 MESES",
             desc: "Para organizaciones con procesos de selección continuos.",
-            features: ["Todo lo incluído en Business", "Publicaciones ilimitadas", "Busquedas activas ilimitadas", "Soporte prioritario", "Acceso prioritario a nuevas funcionalidades"],
+            features: ["Todo lo incluído en Business", "Publicaciones ilimitadas", "Busquedas activas ilimitadas", "Soporte prioritario", "Acceso prioritario a nuevas funcionalidades", "Hasta 15 busquedas activas"],
             label: "02 // ENTERPRISE: RECOMENDADO",
             highlight: true,
             cuotas: 1,

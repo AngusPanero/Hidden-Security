@@ -33,15 +33,6 @@ const ProcessOk = ({ processMessage }: ProcessOkProps) => {
                     <span className="session-id">SID_{Math.random().toString(36).substr(2, 9).toUpperCase()}</span>
                 </header>
 
-                {/* <div className="success-visual">
-                    <div className="hex-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                    </div>
-                    <div className="pulse-ring"></div>
-                </div> */}
-
                 <div className="success-body">
                     <h1 className="Montserrat-900 success-title">
                         {processMessage || "Error Desconocido"}

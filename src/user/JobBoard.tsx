@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import axios from "axios";
+import { useNavigate, useParams } from "react-router-dom";
 import { UseSession } from "../contexts/SessionContext";
 import "./jobBoard.css";
 
@@ -62,6 +63,8 @@ const CURRENCIES = ["USD", "ARS", "EUR", "BRL"];
 const MOBILE_MQ = "(max-width: 768px)";
 // Distancia (px) que hay que arrastrar hacia abajo para cerrar un sheet
 const DISMISS_DISTANCE = 110;
+// Formato de un _id de Mongo
+const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 // ─── Helpers de formato ───────────────────────────────────────────────────────
 const fmtDate = (iso: string, month: "short" | "long" = "short") =>
@@ -210,10 +213,17 @@ export default function JobBoard() {
 
   const isMobile = useIsMobile();
 
+  // Cada vacante tiene su URL (/vacantes/:vacancyId). La URL manda: abrir una
+  // card navega a su enlace, y cerrar el detalle (o "atrás") vuelve a la lista.
+  const navigate = useNavigate();
+  const { vacancyId } = useParams();
+
   const [vacancies,    setVacancies]    = useState<Vacancy[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [selected,     setSelected]     = useState<Vacancy | null>(null);
+  const [linkError,    setLinkError]    = useState<"not_found" | "failed" | null>(null); // el enlace no se pudo abrir
+  const [linkRetry,    setLinkRetry]    = useState(0);
   const [applying,     setApplying]     = useState(false);
   const [toast,        setToast]        = useState<{ msg: string; type: "success" | "error" } | null>(null);
   const [hasCV,        setHasCV]        = useState<boolean | null>(null); // null = cargando
@@ -270,6 +280,29 @@ export default function JobBoard() {
     fetchVacancies();
     fetchApplications();
   }, [filterExp, filterModality, filterSkill, canApply]);
+
+  // Abrir la vacante de la URL. Se pide por ID (no se busca en la lista) porque
+  // la lista viene filtrada y con tope, y así el back confirma que sigue activa.
+  useEffect(() => {
+    setLinkError(null);
+    if (!vacancyId) { setSelected(null); return; }
+    if (selected?._id === vacancyId) return; // se abrió desde una card
+    setSelected(null);
+    if (!OBJECT_ID.test(vacancyId)) { setLinkError("not_found"); return; }
+
+    let cancelled = false;
+    axios
+      .get(`${import.meta.env.VITE_API_URL}/api/user/vacancy/${vacancyId}`, { withCredentials: true })
+      .then(({ data }) => {
+        if (cancelled) return;
+        if (data?.data?._id) setSelected(data.data);
+        else setLinkError("failed");
+      })
+      .catch((err) => {
+        if (!cancelled) setLinkError(err.response?.status === 404 ? "not_found" : "failed");
+      });
+    return () => { cancelled = true; };
+  }, [vacancyId, linkRetry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Verificar si el usuario tiene CV creado
   useEffect(() => {
@@ -352,10 +385,14 @@ export default function JobBoard() {
     : hasActiveFilters             ? "Ninguna vacante coincide con los filtros."
     : "Por ahora no hay vacantes publicadas.";
 
+  // Saca la vacante de la URL y deja la lista
+  const goToList = useCallback(() => navigate("/dashboard", { replace: true }), [navigate]);
+
   // Abre el modal de consentimiento o bloquea si no tiene CV
   const requestApply = (vacancy: Vacancy) => {
     if (!canApply) return;
-    if (!hasCV) {
+    // null = todavía cargando: se deja seguir, el back valida el CV igual
+    if (hasCV === false) {
       notify("Debés crear tu CV antes de postularte. Andá al tab MI CV.", "error");
       return;
     }
@@ -368,6 +405,7 @@ export default function JobBoard() {
     if (!consentVacancy || !canApply) return;
     setApplying(true);
     setShowConsent(false);
+    goToList();
     try {
       await axios.patch(
         `${import.meta.env.VITE_API_URL}/api/vacancy/${consentVacancy._id}/applicants`,
@@ -393,8 +431,9 @@ export default function JobBoard() {
     }
   };
 
-  const closeDetail  = useCallback(() => setSelected(null), []);
-  const closeConsent = useCallback(() => setShowConsent(false), []);
+  const openVacancy  = (v: Vacancy) => { setSelected(v); navigate(`/vacantes/${v._id}`); };
+  const closeDetail  = useCallback(() => { setSelected(null); goToList(); }, [goToList]);
+  const closeConsent = useCallback(() => { setShowConsent(false); goToList(); }, [goToList]);
   const closeFilters = useCallback(() => setShowFilters(false), []);
 
   // ─── Campos de filtro (se reutilizan en el panel de desktop y en el sheet) ──
@@ -591,9 +630,9 @@ export default function JobBoard() {
                 tabIndex={0}
                 className={`jb-card${applied ? " jb-card--applied" : ""}`}
                 style={appStatus ? ({ "--jb-status": appStatus.color } as React.CSSProperties) : undefined}
-                onClick={() => setSelected(v)}
+                onClick={() => openVacancy(v)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(v); }
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVacancy(v); }
                 }}
                 aria-label={`Ver vacante ${v.title} en ${companyLabel(v)}`}
               >
@@ -771,6 +810,41 @@ export default function JobBoard() {
           </Sheet>
         );
       })()}
+
+      {/* ── El enlace apunta a una vacante que ya no está (o no se pudo cargar) ── */}
+      {linkError && (
+        <Sheet
+          onClose={goToList}
+          labelId="jb-link-error-title"
+          size="md"
+          header={
+            <>
+              <span className="jb-eyebrow jb-eyebrow--error">Error</span>
+              <h2 id="jb-link-error-title" className="jb-sheet-title">
+                {linkError === "not_found" ? "Esta vacante ya no está disponible" : "No pudimos cargar la vacante"}
+              </h2>
+            </>
+          }
+          footer={
+            <div className="jb-footer-row">
+              {linkError === "failed" && (
+                <button type="button" className="jb-btn jb-btn--ghost" onClick={() => setLinkRetry((n) => n + 1)}>
+                  Reintentar
+                </button>
+              )}
+              <button type="button" className="jb-btn jb-btn--primary" onClick={goToList}>
+                Ver otras vacantes
+              </button>
+            </div>
+          }
+        >
+          <p className="jb-detail-text">
+            {linkError === "not_found"
+              ? "La búsqueda se cerró, la empresa la eliminó o el enlace está incompleto."
+              : "Hubo un problema al traer los datos. Probá de nuevo en unos segundos."}
+          </p>
+        </Sheet>
+      )}
 
       {/* ── Consentimiento ── */}
       {showConsent && consentVacancy && (

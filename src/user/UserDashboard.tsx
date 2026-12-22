@@ -8,7 +8,7 @@ import JobBoard         from "./JobBoard";
 import CVBuilder        from "./CvBuilder";
 import CourseCatalog    from "../courses/CourseCatalog";
 import CertificationCatalog from "../certifications/CertificationCatalog";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import HeroCredentialBadge from "./HeroCredentialBadge";
 const REQUIRE_COURSE = false; // Cambiar a true si se requiere haber completado al menos un curso para postularse
 
@@ -263,9 +263,12 @@ const UserDashboard = () => {
     const { purchased, getPurchased, loading: loadingPurchases } = UseShopping();
     const { theme } = UseTheme();
     const navigate = useNavigate();
+    // Presente solo en /vacantes/:vacancyId (enlace directo a una vacante)
+    const { vacancyId } = useParams();
 
     const [expandedId,    setExpandedId]    = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<"compras" | "cuenta" | "bolsa" | "notif" | "cv" | "cursos" | "certificaciones">(() => {
+        if (vacancyId) return "bolsa";
         const stored = localStorage.getItem("hs_user_tab");
         const valid  = ["compras", "cuenta", "bolsa", "notif", "cv", "cursos", "certificaciones"];
         return (valid.includes(stored ?? "") ? stored : "cuenta") as "compras" | "cuenta" | "bolsa" | "notif" | "cv" | "cursos" | "certificaciones";
@@ -303,6 +306,13 @@ const UserDashboard = () => {
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const activeTabRef = useRef(activeTab);
     useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+
+    // Enlace directo a una vacante → pestaña Bolsa de trabajo. El detalle lo abre JobBoard.
+    useEffect(() => {
+        if (!vacancyId) return;
+        setActiveTab("bolsa");
+        localStorage.setItem("hs_user_tab", "bolsa");
+    }, [vacancyId]);
 
     // Re-chequear claims al montar (cada recarga). Si la cookie tenía claims
     // viejas, el backend la renueva y se actualiza también el user global.
