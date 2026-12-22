@@ -651,6 +651,73 @@ input.ul-search-input {
 }
 .ul-sheet-footer .ul-btn { width: 100%; min-height: 46px; text-align: center; }
 
+/* ── Eliminar cuenta: confirmación con clave de firma, en el pie del sheet ── */
+.ul-message--danger { background: rgba(244, 63, 94, 0.08); border-color: rgba(244, 63, 94, 0.3); border-left-color: var(--ul-error); }
+.ul-message--danger .ul-message-text strong { overflow-wrap: anywhere; }
+
+.ul-btn--neutral       { color: var(--ul-text-mid); border-color: var(--ul-border); }
+.ul-btn--neutral:hover { color: var(--ul-text); border-color: var(--ul-text-mid); }
+.ul-btn--danger-solid       { background: #be123c; border-color: #be123c; color: #ffffff; }
+.ul-btn--danger-solid:hover { background: #9f1239; border-color: #9f1239; }
+.ul-btn:disabled            { opacity: 0.4; cursor: not-allowed; }
+
+.ul-pin {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             12px;
+  font-size:       12px;
+  font-weight:     700;
+  color:           var(--ul-text-mid);
+}
+input.ul-pin-input {
+  width:          130px;
+  height:         46px;
+  margin:         0;
+  padding:        0 0 0 0.4em;
+  background:     var(--ul-bg);
+  border:         1px solid var(--ul-border);
+  border-radius:  0;
+  color:          var(--ul-text);
+  font-family:    var(--ul-font);
+  font-size:      18px !important; /* 16px o más evita el zoom automático en iOS */
+  font-weight:    700;
+  letter-spacing: 0.4em;
+  text-align:     center;
+}
+input.ul-pin-input:focus { border-color: var(--ul-error); outline: none; }
+
+.ul-delete-error   { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--ul-error); }
+.ul-delete-actions { display: flex; gap: 8px; }
+.ul-sheet-footer .ul-delete-actions .ul-btn { flex: 1; width: auto; padding-left: 8px; padding-right: 8px; }
+
+/* Aviso arriba de la lista */
+.ul-notice {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             12px;
+  margin-bottom:   18px;
+  padding:         6px 6px 6px 16px;
+  background:      rgba(34, 197, 94, 0.08);
+  border:          1px solid rgba(34, 197, 94, 0.3);
+  border-left:     3px solid var(--ul-ok);
+  font-size:       13px;
+  color:           var(--ul-text);
+}
+.ul-notice span   { overflow-wrap: anywhere; }
+.ul-notice button {
+  flex-shrink: 0;
+  width:       40px;
+  height:      40px;
+  background:  transparent;
+  border:      none;
+  color:       var(--ul-text-mid);
+  font-family: inherit;
+  cursor:      pointer;
+}
+.ul-notice button:hover { color: var(--ul-text); }
+
 /* ── Desktop: modal centrado ── */
 @media (min-width: 769px) {
   .ul-modal-root { align-items: center; padding: 24px; }
@@ -666,6 +733,7 @@ input.ul-search-input {
   .ul-sheet-body   { padding: 20px 22px; }
   .ul-sheet .ul-detail { grid-template-columns: 1fr 1fr; gap: 20px; }
   .ul-sheet-footer { flex-direction: row; padding: 14px 22px; }
+  .ul-sheet-footer.ul-delete { flex-direction: column; gap: 12px; }
   .ul-sheet-footer .ul-btn { width: auto; flex: 1; min-height: 42px; }
 }
 
@@ -736,6 +804,7 @@ input.ul-search-input {
 .ul-sort-btn:focus-visible,
 .ul-stat--online:focus-visible,
 .ul-sheet-close:focus-visible,
+.ul-notice button:focus-visible,
 .ul-page-btn:focus-visible { outline: 1px solid var(--ul-accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

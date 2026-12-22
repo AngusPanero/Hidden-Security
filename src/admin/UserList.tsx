@@ -151,25 +151,64 @@ interface UserSheetProps {
     onManageClaims:(user: User) => void
     onBan:         (email: string) => void
     onUnban:       (uid: string) => void
+    onDelete:      (uid: string, pin: string) => Promise<{ ok: boolean; message: string }>
+    onDeleted:     (email: string) => void
 }
 
-const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUnban }: UserSheetProps) => {
+const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUnban, onDelete, onDeleted }: UserSheetProps) => {
     const closeRef = useRef<HTMLButtonElement>(null);
     const startY   = useRef<number | null>(null);
     const [dragY, setDragY] = useState(0);
+
+    // Eliminar cuenta: el pie del sheet pasa a pedir la clave de firma
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [pin, setPin]                     = useState("");
+    const [deleting, setDeleting]           = useState(false);
+    const [deleteError, setDeleteError]     = useState("");
+    // Ref además del estado: requestClose tiene que ser estable, si no el
+    // efecto de abajo vuelve a correr y le saca el foco al campo de la clave
+    const deletingRef = useRef(false);
+
+    // Mientras se está eliminando no se puede cerrar el sheet
+    const requestClose = useCallback(() => {
+        if (!deletingRef.current) onClose();
+    }, [onClose]);
+
+    const cancelDelete = () => {
+        setConfirmDelete(false);
+        setPin("");
+        setDeleteError("");
+    };
+
+    const submitDelete = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (deletingRef.current || pin.length !== 4) return;
+        deletingRef.current = true;
+        setDeleting(true);
+        setDeleteError("");
+        const result = await onDelete(user.uid, pin);
+        deletingRef.current = false;
+        if (result.ok) {
+            onDeleted(user.email);
+            return;
+        }
+        setDeleting(false);
+        setPin("");
+        setDeleteError(result.message);
+    };
 
     // Bloquear scroll del fondo + cerrar con Escape
     useEffect(() => {
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
-        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") requestClose(); };
         window.addEventListener("keydown", onKey);
         closeRef.current?.focus({ preventScroll: true });
         return () => {
             document.body.style.overflow = prevOverflow;
             window.removeEventListener("keydown", onKey);
         };
-    }, [onClose]);
+    }, [requestClose]);
 
     // Deslizar hacia abajo para cerrar (solo desde la cabecera, así el
     // scroll del contenido no lo cierra sin querer)
@@ -179,7 +218,7 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
         setDragY(Math.max(0, e.touches[0].clientY - startY.current));
     };
     const onTouchEnd   = () => {
-        if (dragY > DISMISS_DISTANCE) onClose();
+        if (dragY > DISMISS_DISTANCE && !deletingRef.current) onClose();
         else setDragY(0);
         startY.current = null;
     };
@@ -189,7 +228,7 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
     const lastSeen = getLastSeen(user);
 
     return createPortal(
-        <div className={`ul-modal-root ${theme}`} onClick={onClose}>
+        <div className={`ul-modal-root ${theme}`} onClick={requestClose}>
             <div
                 className="ul-sheet"
                 role="dialog"
@@ -217,7 +256,7 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
                             <h3 id="ul-sheet-title" className="ul-sheet-email">{user.email}</h3>
                             {user.displayName && <span className="ul-sheet-sub">{user.displayName}</span>}
                         </div>
-                        <button ref={closeRef} type="button" className="ul-sheet-close" onClick={onClose} aria-label="Cerrar detalle">
+                        <button ref={closeRef} type="button" className="ul-sheet-close" onClick={requestClose} aria-label="Cerrar detalle">
                             ✕
                         </button>
                     </header>
@@ -255,7 +294,7 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
                             <div className="ul-message ul-message--neutral">
                                 <div className="ul-message-text">
                                     <strong>CUENTA_ADMIN</strong>
-                                    <span>Las cuentas admin no se pueden banear ni modificar desde el panel.</span>
+                                    <span>Las cuentas admin no se pueden banear, eliminar ni modificar desde el panel.</span>
                                 </div>
                             </div>
                         )}
@@ -263,7 +302,48 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
                 </div>
 
                 {/* ── pie con acciones (siempre visible, aunque el cuerpo scrollee) ── */}
-                {!user.isAdmin && (
+                {!user.isAdmin && confirmDelete && (
+                    <form className="ul-sheet-footer ul-delete" onSubmit={submitDelete}>
+                        <div className="ul-message ul-message--danger">
+                            <div className="ul-message-text">
+                                <strong>Eliminar {user.email}</strong>
+                                <span>
+                                    No se puede deshacer. La persona pierde el acceso y cualquier plan o compra activa.
+                                    {user.isEnterprise && " Es una cuenta enterprise: la empresa deja de poder entrar."}
+                                    {user.isPartner && " Es una cuenta partner: revisá si tiene liquidaciones pendientes."}
+                                    {user.isBanned
+                                        ? " Está baneada: al eliminarla se borra también el baneo y podría registrarse otra vez con el mismo email."
+                                        : " Podría registrarse otra vez con el mismo email; si querés impedirlo, baneala."}
+                                </span>
+                            </div>
+                        </div>
+                        <label className="ul-pin">
+                            <span>Clave de firma</span>
+                            <input
+                                type="password"
+                                className="ul-pin-input"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={4}
+                                placeholder="••••"
+                                value={pin}
+                                onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                                disabled={deleting}
+                                autoFocus
+                            />
+                        </label>
+                        {deleteError && <p className="ul-delete-error" role="alert">{deleteError}</p>}
+                        <div className="ul-delete-actions">
+                            <button type="button" className="ul-btn ul-btn--neutral" onClick={cancelDelete} disabled={deleting}>
+                                Cancelar
+                            </button>
+                            <button type="submit" className="ul-btn ul-btn--danger-solid" disabled={deleting || pin.length !== 4}>
+                                {deleting ? "Eliminando…" : "Eliminar cuenta"}
+                            </button>
+                        </div>
+                    </form>
+                )}
+                {!user.isAdmin && !confirmDelete && (
                     <footer className="ul-sheet-footer">
                         <button
                             type="button"
@@ -281,6 +361,9 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
                                 Banear
                             </button>
                         )}
+                        <button type="button" className="ul-btn ul-btn--danger" onClick={() => setConfirmDelete(true)}>
+                            Eliminar cuenta
+                        </button>
                     </footer>
                 )}
             </div>
@@ -291,11 +374,13 @@ const UserSheet = ({ user, isOnline, theme, onClose, onManageClaims, onBan, onUn
 
 const UserList = () => {
     const { theme } = UseTheme()
-    const { getUsers, users } = UseUsers()
+    const { getUsers, users, deleteUser } = UseUsers()
     const { handleBanUser, handleUnbanUser } = UseSession()
 
     const [page, setPage]               = useState(1);
     const [selectedUid, setSelectedUid] = useState<string | null>(null);
+    // Email de la última cuenta eliminada (aviso arriba de la lista)
+    const [deletedEmail, setDeletedEmail] = useState<string | null>(null);
     const [search, setSearch]           = useState("");
     // "desc" = más nuevos primero (por defecto), "asc" = más viejos primero
     const [sortDir, setSortDir]         = useState<SortDir>("desc");
@@ -346,7 +431,9 @@ const UserList = () => {
     }, [allUsers, activeRoles, search, sortDir, onlyOnline, online]);
 
     const totalPages = Math.ceil(filteredUsers.length / PAGE_SIZE);
-    const pageUsers  = filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    // Si se elimina el último usuario de la última página, se muestra la anterior
+    const currentPage = Math.min(page, Math.max(1, totalPages));
+    const pageUsers   = filteredUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
     // Se busca por uid en la lista actual: si se banea/desbanea y se recargan
     // los usuarios, el sheet muestra el estado nuevo sin cerrarse.
@@ -368,6 +455,11 @@ const UserList = () => {
     const toggleSort = () => setSortDir(d => (d === "desc" ? "asc" : "desc"));
 
     const closeSheet = useCallback(() => setSelectedUid(null), []);
+
+    const handleDeleted = (email: string) => {
+        setSelectedUid(null);
+        setDeletedEmail(email);
+    };
 
     // Se cierra el sheet antes de abrir el gestor, para no apilar dos modales
     const openClaims = (user: User) => {
@@ -446,6 +538,14 @@ const UserList = () => {
                 </button>
             </div>
 
+            {/* ── Aviso de cuenta eliminada ── */}
+            {deletedEmail && (
+                <div className="ul-notice" role="status">
+                    <span>Cuenta eliminada: <strong>{deletedEmail}</strong></span>
+                    <button type="button" onClick={() => setDeletedEmail(null)} aria-label="Cerrar aviso">✕</button>
+                </div>
+            )}
+
             {/* ── Lista ── */}
             {filteredUsers.length === 0 ? (
                 <div className="ul-empty-state">
@@ -511,20 +611,20 @@ const UserList = () => {
                     <button
                         type="button"
                         className="ul-page-btn"
-                        onClick={() => setPage(p => Math.max(1, p - 1))}
-                        disabled={page === 1}
+                        onClick={() => setPage(Math.max(1, currentPage - 1))}
+                        disabled={currentPage === 1}
                     >
                         ← Anterior
                     </button>
                     <span className="ul-page-info">
-                        {page} / {totalPages}
+                        {currentPage} / {totalPages}
                         <span className="ul-page-total"> · {filteredUsers.length} usuarios</span>
                     </span>
                     <button
                         type="button"
                         className="ul-page-btn"
-                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                        disabled={page === totalPages}
+                        onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                        disabled={currentPage === totalPages}
                     >
                         Siguiente →
                     </button>
@@ -534,6 +634,7 @@ const UserList = () => {
             {/* ── Detalle del usuario (bottom sheet) ── */}
             {selectedUser && (
                 <UserSheet
+                    key={selectedUser.uid}
                     user={selectedUser}
                     isOnline={online.has(selectedUser.uid)}
                     theme={theme}
@@ -541,6 +642,8 @@ const UserList = () => {
                     onManageClaims={openClaims}
                     onBan={handleBanUser}
                     onUnban={handleUnbanUser}
+                    onDelete={deleteUser}
+                    onDeleted={handleDeleted}
                 />
             )}
 
