@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import type { ReactNode } from "react";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { SessionProvider } from "../contexts/SessionContext";
 import FooterMinimal from "../footer/minimalFooter/FooterMinimal";
 import NavBarMinimal from "../navbar/navbarMinimal/NavBarMinimal";
@@ -27,6 +28,14 @@ import PresenceHeartbeat from "../admin/PresenceHeartbeat";
 import MaintenanceGate from "../maintenance/MaintenanceGate";
 import ExternalCoursePlayer from "../externalCourses/_core/ExternalCoursePlayer";
 
+const BARE_PATHS = ["/dashboard", "/admin", "/partner", "/enterprise", "/checkout", "/vacantes", "/certifications",];
+
+const SiteChrome = ({ children }: { children: ReactNode }) => {
+    const { pathname } = useLocation();
+    const bare = BARE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    return bare ? null : <>{children}</>;
+};
+
 const AppRouter = () => {
     return (
         <Router>
@@ -34,8 +43,10 @@ const AppRouter = () => {
             <SessionProvider>
             <PresenceHeartbeat />
                 <CartProvider>
+                    {/* <SiteChrome> */}
                             <CookieBanner />
                             <NavBarMinimal />
+                    {/* </SiteChrome>  */}                           
                             <Routes>
                                 <Route path="/" element={<Home />} />
                                 <Route path="/company" element={<CompanyInfo />} />
@@ -59,7 +70,9 @@ const AppRouter = () => {
                                 <Route path="/cursos/:partnerSlug/:courseSlug/certificado/:credentialId" element={<CertificateView />} />
                                 <Route path="/*" element={<Error404Minimal />} />
                             </Routes>
-                            <FooterMinimal />
+                            <SiteChrome>
+                                <FooterMinimal />
+                            </SiteChrome>
                 </CartProvider> 
             </SessionProvider>
             </MaintenanceGate>

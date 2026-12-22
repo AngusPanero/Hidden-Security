@@ -41,7 +41,7 @@
   font-family: "Montserrat", 'Barlow', sans-serif;
   color:        var(--dm-text);
   min-height:   100vh;
-  padding:      132px 20px;
+  padding:      132px 30px !important;
   margin:       0 auto;
   transition:   background 0.35s, color 0.35s;
   overflow-x: hidden;
